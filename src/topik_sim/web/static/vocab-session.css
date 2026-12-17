@@ -1,0 +1,120 @@
+/* Vocabulary preview, recall and test sessions use the same reading width. */
+.vs-session {
+  display: grid;
+  gap: 18px;
+  max-width: 730px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.vs-session .card { padding: clamp(18px, 4vw, 36px); }
+.vs-kicker {
+  font-size: 12px;
+  letter-spacing: .09em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent-deep);
+}
+.vs-preview {
+  display: grid;
+  place-items: center;
+  gap: 14px;
+  text-align: center;
+  min-height: 340px;
+  background-image: linear-gradient(var(--accent-soft), transparent 64%);
+}
+.vs-preview h1.ko {
+  margin: 12px 0 0;
+  font-size: clamp(34px, 6vw, 60px);
+  font-family: var(--font-display-ko);
+  word-break: keep-all;
+}
+.vs-gloss { font-size: 20px; font-weight: 550; }
+.vs-session .meanings { color: var(--ink-2); }
+.vs-prompt h1 { font-size: clamp(22px, 3vw, 30px); line-height: 1.35; margin: 12px 0; }
+.vs-prompt .meanings { justify-content: flex-start; }
+.vs-prompt .answer-row { flex-wrap: wrap; margin-top: 24px; }
+.vs-prompt .answer-row input { min-width: 0; flex: 1 1 235px; }
+.vs-prompt .feedback-line:not(:empty), .vs-score {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  margin-top: 20px;
+}
+.vs-schedule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-radius: var(--radius-s);
+  font-size: 14px;
+}
+.vs-score h2 { margin: 8px 0; font-size: 24px; }
+@media (max-width: 600px) {
+  .vs-prompt .answer-row input { flex-basis: 100%; }
+  .vs-prompt .answer-row button { flex: 1 0 auto; justify-content: center; }
+  .vs-session .spread button { padding-inline: 10px; }
+}
+
+.vs-track {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+}
+.vs-track li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border-radius: var(--radius-s);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vs-track b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.vs-track .complete b { background: var(--good-soft); }
+.vs-track [aria-current] { background: var(--accent-soft); color: var(--ink); }
+.vs-track [aria-current] b { background: var(--accent-deep); border-color: transparent; color: white; }
+.vs-support {
+  background: var(--surface-2);
+  border-radius: var(--radius-s);
+  text-align: left;
+  padding: 14px;
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.vs-support p { margin: 0; }
+.vs-example { flex: 1 1 200px; font-size: 18px; line-height: 1.6; }
+.vs-example mark {
+  background-color: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  color: inherit;
+  font-weight: 700;
+  padding: 0 2px;
+}
+.vs-support .ghost { font-size: 13px; padding: 5px 10px; }
+.vs-compare { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 14px; }
+.vs-support > * + .vs-compare { border-top: 1px solid var(--border); padding-top: 10px; }
+.vs-prompt .drill-options { margin-top: 20px; }
+.vs-prompt .drill-options button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.vs-prompt .drill-options button.is-picked-wrong::after { content: "✗"; }
+.vs-prompt .vs-choice-row { justify-content: space-between; margin-top: 10px; }
+@media (max-width: 600px) {
+  .vs-track { gap: 3px; }
+  .vs-track li { font-size: 12px; flex-direction: column; padding: 6px 3px; text-align: center; }
+}

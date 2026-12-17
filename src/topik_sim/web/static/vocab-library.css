@@ -1,0 +1,33 @@
+.vl-browser { min-width: 0; margin-top: 18px; }
+.vl-browser a { color: var(--accent-deep); text-underline-offset: 3px; font-weight: 600; }
+.vl-browser select, .vl-browser input { min-width: 0; max-width: 100%; }
+.vl-search input[type="text"] { flex: 2 1 285px; }
+.vl-search select { flex: 1 1 195px; width: 0; }
+.vl-note, .vl-caption, .vl-gloss, .vl-tags { color: var(--ink-2); }
+.vl-collections { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill,minmax(min(100%,335px),1fr)); }
+.vl-collection { min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.vl-collection h3 { font-size: 18px; margin: 10px 0 20px; overflow-wrap: anywhere; }
+.vl-caption { text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: .09em; }
+.vl-meter { height: 6px; border-radius: 8px; overflow: hidden; background: var(--surface-2); margin: auto 0 8px; }
+.vl-meter > div { height: 100%; background: var(--accent); }
+.vl-actions { margin-top: 18px; gap: 6px; }
+.vl-actions button { padding: 7px 9px; flex: auto; justify-content: center; }
+.vl-words { padding: 0 18px; scroll-margin-top: 12px; }
+.vl-word + .vl-word { border-top: 1px solid var(--border); }
+.vl-word summary { display: grid; grid-template-columns: minmax(90px,1fr) 2fr auto 14px; gap: 14px; align-items: center; cursor: pointer; padding: 14px 0; overflow-wrap: anywhere; }
+.vl-word summary::-webkit-details-marker { display: none; }
+.vl-word summary::after { content: "+"; color: var(--ink-2); font-size: 19px; }
+.vl-word[open] summary::after { content: "−"; }
+.vl-word summary:hover strong, .vl-word[open] strong { color: var(--accent); }
+.vl-word strong { font-size: 17px; }
+.vl-gloss { font-size: 14px; }
+.vl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+.vl-due { color: var(--warn); }
+.vl-detail { padding: 0 0 16px; overflow-wrap: anywhere; }
+.vl-detail .meanings { flex: 1 1 230px; margin: 0; }
+@media (max-width: 680px) {
+  .vl-word summary { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  .vl-word summary::after { grid-column: 2; grid-row: 1; }
+  .vl-gloss, .vl-tags { grid-column: 1 / -1; }
+  .vl-browser select { flex: 1 1 140px; }
+}

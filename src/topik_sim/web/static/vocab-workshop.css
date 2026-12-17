@@ -1,0 +1,40 @@
+.vw { display:grid; gap:16px; font-variant-numeric:tabular-nums }
+.vw :is(h2,h3,p) { margin:0 }
+.vw .vw-notebook { background:linear-gradient(105deg,var(--accent-soft),var(--surface)) }
+.vw .vw-notebook h2 { font-size:18px; margin-bottom:5px }
+.vw-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:8px }
+.vw-focus { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.vw .vw-tile,.vw .vw-aside { padding:0; overflow:hidden }
+.vw-tile { display:grid; grid-template-rows:auto 1fr }
+.vw-pad { padding:16px; display:grid; gap:7px }
+.vw-pad small { font-weight:600; color:var(--accent-deep) }
+.vw-tile .vw-pad { grid-template-rows:auto auto 1fr; justify-items:start }
+.vw-tile button { margin-top:8px }
+.vw select { width:auto }
+.vw-play { display:grid; grid-template-columns: minmax(220px,2fr) minmax(0,4fr); align-items:start; gap:16px }
+.vw-aside p { border-top:1px dashed var(--border); padding-top:6px; word-break:keep-all }
+.vw-play progress { width:100%; height:8px; accent-color:var(--accent) }
+.vw-play h2 { font-size:clamp(18px,2.1vw,24px); line-height:1.65; word-break:keep-all }
+.vw-answers { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.vw-answers button { justify-content:flex-start; text-align:left; min-height:52px; font-size:17px; word-break:keep-all; overflow-wrap:anywhere }
+.vw-answers small { margin-right:8px; color:var(--ink-2) }
+.vw-objects { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; font-size:30px; max-width:320px }
+.vw-chip { height:90px; border-radius:12px; border:2px solid var(--border-strong) }
+.vw-feedback { padding:14px; background:var(--accent-soft); border-radius:12px }
+@media(max-width:900px) { .vw-focus { grid-template-columns:1fr 1fr } .vw-play { grid-template-columns:1fr } .vw-aside canvas { max-width:300px; margin:auto } .vw-aside .vw-pad { display:flex; flex-wrap:wrap; font-size:14px } }
+@media(max-width:580px) { .vw-grid { grid-template-columns:1fr } .vw-answers { grid-template-columns:1fr } .vw-answers button { min-height:42px } .vw-play .card { padding:12px } .vw-aside canvas { max-width:180px } }
+.vw-line { min-height:60px; padding:10px; border:1px dashed var(--border-strong); background:var(--accent-soft); border-radius:10px }
+
+.vw-actions { width:100% }
+.vw-preview summary { cursor:pointer; color:var(--accent-deep); font-weight:600; font-size:14px; padding:6px 0 }
+.vw-preview .spread { border-top:1px solid var(--border); padding:6px 0 }
+.vw-preview button { margin:0 0 4px }
+.vw-grid { align-items:start }
+
+.vw-pad > .spread { width:100% }
+.vw-pad button.vw-edit { margin:0; font-size:12px; padding:3px 7px; color:var(--ink-2) }
+.vw-given { padding:12px; border-left:3px solid var(--accent); background:var(--surface-2) }
+.vw-given strong { font-size:20px }
+.vw-typed input { flex:1 1 190px; min-width:0 }
+.vw-variants { border-top:1px solid var(--border-strong); padding-top:10px; line-height:1.6 }
+.vw-variants button { padding:2px 8px; margin-left:4px }

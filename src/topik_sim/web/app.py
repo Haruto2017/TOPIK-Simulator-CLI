@@ -27,7 +27,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from .. import __version__
+from .. import __version__, vocab_lesson
+from ..hanja import attach_hanja, load_hanja
 
 from ..activities import missed_question_ids
 from ..attempts import save_attempt_to_dir
@@ -238,11 +239,42 @@ class WebApp:
         if parts == ["drill", "start"] and method == "POST":
             return 200, self.start_practice(body)
 
+        if parts[:2] == ["vocab", "workshop"]:
+            from .. import vocab_workshop
+
+            if len(parts) == 2 and method == "GET":
+                return 200, vocab_workshop.handle(self.attempt_dir, self.library_dir, "", {})
+            if len(parts) == 3 and method == "POST":
+                result = vocab_workshop.handle(self.attempt_dir, self.library_dir, parts[2], body)
+                if "feedback" in result:
+                    attach_hanja([result["feedback"]], self.library_dir)
+                return 200, result
+
+        if parts == ["vocab", "resume"] and method == "POST":
+            from .. import vocab_srs
+
+            lesson = vocab_srs.load_deck(self.attempt_dir, strict=True).get("lesson")
+            if not lesson:
+                raise ApiError(400, "No unfinished vocabulary lesson.")
+            return 200, self._open_lesson(lesson, lesson.get("preview"))
+
+        if parts == ["vocab", "discard"] and method == "POST":
+            vocab_lesson.discard(self.attempt_dir)
+            self._close_lessons()
+            return 200, {"discarded": True}
+
+        if parts == ["vocab", "progress"] and method == "GET":
+            from ..vocab_progress import dashboard
+
+            return 200, dashboard(self.attempt_dir, self.library_dir, include_words=True)
+
         if parts == ["vocab", "classes"] and method == "GET":
             return 200, {"classes": self.vocab_classes()}
 
         if parts == ["vocab", "list"] and method == "GET":
-            return 200, self.vocab_list(query)
+            listing = self.vocab_list(query)
+            attach_hanja(listing["words"], self.library_dir)
+            return 200, listing
 
         if parts == ["vocab", "sets"] and method == "GET":
             return 200, {"sets": [{k: v for k, v in s.items() if k != "file"} for s in self._word_sets()]}
@@ -251,6 +283,7 @@ class WebApp:
             status, payload = self._flashcard_deck(query)
             from ..lexicon import Lexicon
 
+            attach_hanja(payload["cards"], self.library_dir)
             Lexicon(self.library_dir).attach(payload["cards"])  # adds zh / ja per card
             return status, payload
 
@@ -773,6 +806,8 @@ class WebApp:
             # Attempt files save after every answer; nothing else to do.
             session: ExamSession = activity["session"]
             return {"paused": True, "attempt_file": session.attempt_path.name}
+        if activity.get("lesson"):
+            return {"paused": True, "saved": True}
         done = activity.get("index", 0)
         if done:  # stopped-early runs still count as practice done today
             self._record_drill(activity, done=done)
@@ -891,16 +926,57 @@ class WebApp:
             if not glosses:
                 raise ApiError(400, "No vocabulary found. Import a pack first.")
             deck = vocab_srs.load_deck(self.attempt_dir)
-            session = vocab_srs.build_session(deck, glosses, count=count or 15)
-            if not session:
-                raise ApiError(400, "Nothing due for review right now — come back later.")
-            items = [{
-                "show": f"Type the Korean:  {c['en']}",
-                "accept": [c["ko"]], "answer": c["ko"], "speech": c["ko"],
-                "meaning": f"{c['ko']} — {c['en']}", "srs_key": c["ko"], "srs_en": c["en"],
-            } for c in session]
-            label = "Vocabulary review"
-            meta = {"srs": True}
+            from .. import vocab_progress as vp
+
+            task = str(body.get("task") or "review")
+            if task not in vp.LABELS or (task == "test" and (unit or word_class or word_set or pack)):
+                raise ApiError(400, "Choose learn, due, review, weak, or a library-wide test.")
+            now = vocab_srs.utc_now()
+            if "review_pool" in body:
+                pool = body["review_pool"]
+                if task != "practice" or pool not in ("today", "past") or "daily_goal" in body or "words" in body:
+                    raise ApiError(400, "Choose today's words or past words for a separate review.")
+                keys = vp.review_pools(deck, glosses, now)[pool]
+                if not keys:
+                    raise ApiError(400, "No words available in this review group yet.")
+                glosses = {k: glosses[k] for k in sorted(keys)}
+                if pool == "today":
+                    count = len(keys)
+            elif task == "practice" or "words" in body:
+                if task == "test":
+                    raise ApiError(400, "Checkpoints draw from the entire library.")
+                selected = body.get("words")
+                if not isinstance(selected, list) or not selected or any(
+                        not isinstance(k, str) or k not in glosses for k in selected):
+                    raise ApiError(400, "Choose words from the current library.")
+                glosses = {k: glosses[k] for k in selected}
+            meta = {"srs": True, "task": task}
+            if "daily_goal" in body:
+                goal = body["daily_goal"]
+                size = body.get("daily_size", 30)
+                if (type(goal) is not int or not 1 <= goal <= 100 or type(size) is not int
+                        or not 1 <= size <= 50 or task not in ("due", "weak", "learn", "practice")):
+                    raise ApiError(400, "Invalid daily plan settings.")
+                size = min(goal, size, 30)
+                count = count or size
+                date = body.get("goal_date", now.date().isoformat())
+                if date not in vp.goal_dates(now):
+                    raise ApiError(400, "Choose today or tomorrow. Refresh your plan.")
+                meta.update(daily_goal=goal, daily_size=size, goal_date=date)
+            items = vp.items(deck, glosses, task, max(1, count or 15),
+                             daily_size=meta.get("daily_size"))
+            if not items:
+                raise ApiError(400, {"learn": "All words in this selection have been seen.",
+                                     "test": "Study first, then wait 24 hours for a checkpoint.",
+                                     "weak": "No weak words in this selection.",
+                                     "due": "No words due in this selection.",
+                                     "review": "Nothing due for review right now — come back later."}[task])
+            if "goal_date" in meta:
+                for item in items:
+                    item["goal_date"] = meta["goal_date"]
+            label = {"today": "Today’s words", "past": "Past words"}.get(body.get("review_pool"), vp.LABELS[task])
+            if task == "learn":
+                meta["preview"] = vp.preview(items, self.library_dir)
         elif mode == "dictation":
             from ..dictation import collect_dictation_turns
 
@@ -958,6 +1034,11 @@ class WebApp:
             "round": 1, "missed_items": [], "first": None,
             "srs_recorded": set(),
         }
+        if mode == "vocab" and body.get("guided") is True and task != "test":
+            lesson, preview = vocab_lesson.create(items, self.library_dir,
+                                                 gloss_map(library_dir=self.library_dir), meta, self.seed)
+            vocab_lesson.save_start(self.attempt_dir, lesson)
+            return self._open_lesson(lesson, preview)
         if mode == "vocab":
             activity["deck"] = deck  # the SRS deck to reschedule as answers land
         elif mode == "recall":
@@ -965,8 +1046,26 @@ class WebApp:
 
             # Recall misses come back in tomorrow's review; first pass only.
             activity["deck"] = vocab_srs.load_deck(self.attempt_dir)
-            activity["srs_misses_only"] = True
         return self._drill_view(self._register(activity))
+
+    def _close_lessons(self):
+        for key, activity in list(self._activities.items()):
+            if activity.get("lesson"):
+                self._activities.pop(key, None)
+
+    @staticmethod
+    def _sync_lesson(activity, lesson):
+        activity.update(lesson=lesson, items=lesson["items"], index=lesson["index"],
+                        hits=lesson["hits"], meta=lesson["meta"], round=lesson["round"])
+
+    def _open_lesson(self, lesson, preview=None):
+        self._close_lessons()
+        activity = {"kind": "drill", "mode": "vocab", "label": "Guided vocabulary"}
+        self._sync_lesson(activity, lesson)
+        view = self._drill_view(self._register(activity))
+        if preview:
+            view["meta"] = dict(view["meta"], preview=preview)
+        return view
 
     def _displayed_question(self, activity: dict[str, Any]) -> dict[str, Any] | None:
         """The question the client is looking at — not the session cursor.
@@ -1062,27 +1161,41 @@ class WebApp:
         response["expected"] = item.get("reveal") or " / ".join(item["accept"])
         if self._audio_on() and item.get("speech"):
             response["speech"] = item["speech"]  # hear the answer after grading
+        if activity.get("mode") in ("vocab", "recall"):
+            form = load_hanja(self.library_dir).get(item["answer"])
+            if form:
+                response["hanja"] = form
         if item.get("meaning"):
             response["meaning"] = item["meaning"]
         if not correct and not item.get("options"):
             response["keys"] = keystroke_hint(item["answer"])
+        if activity.get("lesson"):
+            lesson = vocab_lesson.grade(self.attempt_dir, activity["lesson"], correct, response)
+            self._sync_lesson(activity, lesson)
+            if response["finished"]:
+                summary = response["summary"]
+                activity.update(hits=summary["hits"], missed=summary["missed"])
+                self._record_drill(activity, summary["total"])
+                self._activities.pop(activity["id"], None)
+            return response
         if correct:
             activity["hits"] += 1
         else:
             activity["missed"].append(item.get("miss_key") or item["answer"])
             activity.setdefault("missed_items", []).append(item)
         if activity.get("deck") is not None and item.get("srs_key"):
-            from .. import vocab_srs
+            from .. import vocab_progress as vp
 
             key = item["srs_key"]
-            recorded = activity.setdefault("srs_recorded", set())
-            misses_only = activity.get("srs_misses_only")
-            # A recall drill only schedules a word missed on the first pass;
-            # later rounds are remediation, not new evidence about the word.
-            if not misses_only or (not correct and key not in recorded):
+            recorded = activity["srs_recorded"]
+            if key not in recorded:
+                previous = vp.stage(activity["deck"], key)
+                activity["deck"] = vp.answer(self.attempt_dir, item, correct, item.get("task", "recall"), typed=value)
                 recorded.add(key)
-                vocab_srs.record(activity["deck"], key, item.get("srs_en", ""), correct)
-                vocab_srs.save_deck(activity["deck"], self.attempt_dir)
+                if activity["mode"] == "vocab":
+                    card = activity["deck"]["cards"].get(key, {})
+                    response.update(previous_stage=previous, stage=vp.stage(activity["deck"], key),
+                                    next_due=card.get("due"))
         activity["index"] += 1
         response["finished"] = activity["index"] >= len(activity["items"])
         if response["finished"] and activity.get("loop"):
@@ -1135,6 +1248,12 @@ class WebApp:
             "cleared": bool(first is not None and not activity.get("missed_items")),
         }
         meta = activity["meta"]
+        if meta.get("daily_goal"):
+            from ..vocab_srs import utc_now
+
+            from ..vocab_progress import today_count
+
+            summary["answered_today"] = today_count(activity["deck"], utc_now(), meta.get("goal_date"))
         if activity["mode"] == "homework" and meta.get("pack_id"):
             from ..homework import record_homework
 

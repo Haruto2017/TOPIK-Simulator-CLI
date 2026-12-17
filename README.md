@@ -36,6 +36,9 @@ This opens a persistent prompt styled after modern agent CLIs: history, slash-co
 - `/path` — the staged study path: a Hangul stage plus two textbook-style levels of ten units, each naming its scope and linking to the lessons, homework, writing, dialogues, and drills that teach it
 - `/homework <pack> [lesson]` — textbook-style homework for each course lesson, auto-generated from what it taught: recall, meaning and pattern multiple choice, and fill-the-blank; best scores tracked per lesson
 - `/flashcards <pack>`, `/grammar`, `/recall`, `/dictation <pack>` — vocabulary cards, grammar patterns, type-the-Korean recall, listen-and-type practice
+- `/vocab stats` — track weekly accuracy, completed checkpoints and topic progress. In the browser open **Vocabulary** in the sidebar.
+- `/vocab learn unit:food 6` — preview six unseen words and type them from memory. Use `/sets` to find a named collection and `/vocab learn set:<id>` to study it.
+- `/vocab weak` — retry missed words. Use `/vocab test` for a weekly retention check on words last practiced at least a day ago.
 - `/vocab` — spaced-repetition vocabulary review over everything your packs teach (due words resurface, new ones drip in, schedule adapts to your answers)
 - `/dialogue` — situational conversations (restaurant, phone, shopping, directions, self-intro): the partner speaks, you produce your lines
 - `/sounds` — Korean sound-change rules (연음, 경음화, …) with a spelled-vs-spoken listening drill
@@ -61,6 +64,22 @@ python -m topik_sim web
 ```bash
 PYTHONPATH=src python3 -m topik_sim web    # macOS / Linux (or just: topik-sim web)
 ```
+
+### Vocabulary in the web app
+
+Open **Vocabulary → Today** and choose **Start daily plan**. Set a goal in distinct words. The planner selects due reviews, weak words, new words across collections, then extra reviews. Choose **Next batch** to continue. The daily goal defaults to 30. Automatic batches follow the remaining goal, up to 30 words of one activity at a time. For shorter sessions, open **Advanced settings → Daily batch size**.
+
+Select **Work on tomorrow’s goal** to get ahead and **Back to today’s goal** to switch back. Goal dates use UTC. **Review today’s words** covers the entire day, including words already reinforced and words studied early for today. **Review past words** samples previously seen words outside that pool.
+
+Preview each new word with an example, translation and usage comparison. Recognize its meaning, choose the missing word in context, then type it from memory. Reviews begin with typing. The batch brings words back until you spell each correctly twice in a row or reach the retry limit. You can resume an interrupted batch or choose **Reinforce today’s words** for unfinished practice.
+
+**Collections** groups words by topic, unit or part of speech. Search the **Word bank** in Korean, English, Mandarin or Japanese to see examples and schedules. **Tests & history** shows weekly checkpoints and lets you revisit misses.
+
+### Practice lab
+
+Open **Vocabulary → Practice lab**. Follow Seoul Line 2 from Hongik University to City Hall, order lunch at a fictional seolleongtang restaurant, check in at Incheon, or ask for a haircut in Seongsu. Each illustrated scene has 12 words. Expand **Study 12 words** to preview them, then fill the blanks using only Korean. **Rebuild** asks you to put the original lines back together. Chinese translations and usage notes appear after you answer.
+
+For repeated practice, pick **Numbers**, **Count things** or **Colors**. Choose 15 untimed questions or a continuous 1, 3 or 5 minute drill with up to 60 questions. The clock runs while you are away. Misses go to **Written corrections**, where you type the target without choices. Open Practice lab again to continue a saved exercise. Scores stay separate from spelling progress. Use **Start guided word practice** to review a scene’s words through your regular vocabulary schedule.
 
 Your browser opens at `http://127.0.0.1:8765` with everything the shell has: timed mock exams with listening audio and teaching feedback, resume/drill/spaced review, guided courses with per-lesson homework, the full practice suite (flashcards, grammar, recall, typing, numbers, dictation, sentence writing, Korea facts), progress charts, study reports, and live TTS settings. It shares the shell's attempt files and library — pause a test in one, resume in the other. Local and offline: the server binds to localhost only and makes no external requests.
 

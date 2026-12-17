@@ -169,6 +169,7 @@ function go(hash) {
 
 const routes = [
   [/^#?\/?$/, () => homeView()],
+  [/^#\/vocab(?:\/(words|collections|workshop|tests))?(?:\?(.*))?$/, (m) => vocabularyView(m[1], m[2])],
   [/^#\/study$/, () => studyPathView()],
   [/^#\/take$/, () => takeView()],
   [/^#\/exam\/([\w-]+)$/, (m) => examView(m[1])],
@@ -191,9 +192,11 @@ async function route() {
   for (const [pattern, handler] of routes) {
     const match = hash.match(pattern);
     if (match) {
+      const inVocab = (hash === "#/cards" && state.deck?.vocabulary) ||
+        (hash.startsWith("#/drill/") && state.views.get(match[1])?.mode === "vocab");
       document.querySelectorAll("#side a").forEach((a) => {
         const key = a.dataset.nav;
-        const active = (key === "home" && (hash === "#/" || hash === "")) ||
+        const active = inVocab ? key === "vocab" : (key === "home" && (hash === "#/" || hash === "")) ||
           (key !== "home" && hash.startsWith(`#/${key}`)) ||
           (key === "take" && hash.startsWith("#/exam")) ||
           (key === "practice" && (hash.startsWith("#/drill") || hash.startsWith("#/cards") || hash.startsWith("#/wordlist"))) ||
@@ -465,7 +468,7 @@ async function studyPathView() {
         const deck = await api("GET", `/api/deck/flashcards?unit=${encodeURIComponent(unit.id)}`);
         state.deck = {
           title: `Vocabulary — ${unit.title}`, kind: "vocab",
-          cards: deck.cards.map((c) => ({ front: c.ko, back: c.en, example: c.note || "", speech: c.ko, meanings: { zh: c.zh, ja: c.ja } })),
+          cards: deck.cards.map((c) => ({ front: c.ko, back: c.en, hanja: c.hanja, example: c.note || "", speech: c.ko, meanings: { zh: c.zh, ja: c.ja } })),
         };
         go("#/cards");
       } }));
@@ -827,7 +830,7 @@ const PRACTICE_MODES = [
   { key: "sounds", name: "Sound changes · 발음", desc: "Why speech differs from spelling: 연음, 경음화, and more — with a drill.", pack: "none" },
   { key: "flashcards", name: "Flashcards", desc: "Vocabulary cards from a pack's teaching notes.", pack: "required" },
   { key: "grammar", name: "Grammar cards", desc: "Pattern on the front, what it does on the back.", pack: "optional" },
-  { key: "vocab", name: "Vocabulary review (SRS)", desc: "Spaced repetition: due words plus a few new, scheduled by your answers. Pick a pack to review just that exam's words.", pack: "optional" },
+  { key: "vocab", name: "Vocabulary learning", desc: "Preview new words, review due cards or check your progress with a weekly test.", pack: "optional" },
   { key: "recall", name: "Vocab recall", desc: "See the English, type the Korean.", pack: "optional" },
   { key: "conjugate", name: "Conjugation", desc: "Conjugate verbs across tenses, connectives & modals; irregulars handled.", pack: "optional" },
   { key: "typing", name: "Typing", desc: "Korean keyboard trainer: jamo → syllables → words.", pack: "optional" },
@@ -874,7 +877,7 @@ async function practiceView() {
       el("div", { class: "card stack" },
         el("strong", { text: mode.name }),
         el("span", { class: "small muted", text: mode.desc }),
-        el("button", { onclick: () => go(`#/practice/${mode.key}`), text: "Start" })))),
+        el("button", { onclick: () => go(mode.key === "vocab" ? "#/vocab" : `#/practice/${mode.key}`), text: "Start" })))),
   );
   searchInput.focus();
 }
@@ -1117,7 +1120,7 @@ async function practiceConfigView(mode) {
     formSelect = el("select", {}, ...forms.map((f) => el("option", { value: f.key, text: f.display })));
   }
 
-  const start = async () => {
+  const start = async (task = "review") => {
     const chosen = packSelect.value || "";
     const unitValue = chosen.startsWith("unit:") ? chosen.slice(5) : undefined;
     const posValue = chosen.startsWith("pos:") ? chosen.slice(4) : undefined;
@@ -1132,7 +1135,7 @@ async function practiceConfigView(mode) {
         const deck = await api("GET", `/api/deck/flashcards?${query}`);
         state.deck = {
           title: `Flashcards — ${deck.title}`, kind: "vocab",
-          cards: deck.cards.map((c) => ({ front: c.ko, back: c.en, example: c.note || "", speech: c.ko, meanings: { zh: c.zh, ja: c.ja } })),
+          cards: deck.cards.map((c) => ({ front: c.ko, back: c.en, hanja: c.hanja, example: c.note || "", speech: c.ko, meanings: { zh: c.zh, ja: c.ja } })),
         };
         go("#/cards");
       } else if (mode === "grammar") {
@@ -1145,15 +1148,18 @@ async function practiceConfigView(mode) {
         go("#/cards");
       } else {
         const view = await api("POST", "/api/drill/start", {
-          mode, pack: packValue, unit: unitValue, pos: posValue, set: setValue,
+          mode, guided: mode === "vocab" && task === "learn", task: mode === "vocab" ? task : undefined, pack: packValue, unit: unitValue, pos: posValue, set: setValue,
           count: countInput.value ? Number(countInput.value) : undefined,
           category: categorySelect && categorySelect.value !== "mix" ? categorySelect.value : undefined,
           advanced: advancedCheck && advancedCheck.checked ? true : undefined,
           until_correct: loopCheck && loopCheck.checked ? true : undefined,
           form: formSelect ? formSelect.value : undefined,
         });
-        state.views.set(view.id, view);
-        go(`#/drill/${view.id}`);
+        if (mode === "vocab") openVocabularySession(view);
+        else {
+          state.views.set(view.id, view);
+          go(`#/drill/${view.id}`);
+        }
       }
     } catch (error) { toast(error.message); }
   };
@@ -1225,7 +1231,8 @@ async function practiceConfigView(mode) {
       advancedCheck ? el("label", { class: "row" }, advancedCheck,
         " Advanced — real words and sentences only, meanings revealed after typing") : null,
       el("div", { class: "row" },
-        el("button", { class: "primary", onclick: start, text: "Start" }),
+        el("button", { class: "primary", onclick: () => start(), text: mode === "vocab" ? "Review" : "Start" }),
+        mode === "vocab" ? el("button", { text: "Learn new words", onclick: () => start("learn") }) : null,
         unitScoped ? el("button", { class: "ghost", text: "🖨 Word list", title: "See or print every word in this selection",
           onclick: () => {
             const chosen = packSelect.value || "";
@@ -1256,7 +1263,7 @@ async function wordListView(query) {
         cols.ja ? el("th", { text: "日本語" }) : null)),
       el("tbody", {}, ...words.map((w, i) => el("tr", {},
         el("td", { class: "n", text: String(i + 1) }),
-        el("td", { class: "ko" }, w.ko),
+        el("td", { class: "ko" }, w.ko, w.hanja ? " (" + w.hanja + ")" : null),
         cols.en ? el("td", {}, w.en, cols.note && w.note ? el("div", { class: "wl-note", text: w.note }) : null) : null,
         cols.zh ? el("td", { lang: "zh-Hans", text: w.zh || "" }) : null,
         cols.ja ? el("td", { lang: "ja", text: w.ja || "" }) : null)))));
@@ -1290,41 +1297,88 @@ async function wordListView(query) {
 /* --- server-graded drills (typing, numbers, recall, dictation, homework) */
 
 async function drillView(id) {
+  const requestedHash = location.hash;
   let view = state.views.get(id);
   if (!view) {
     try { view = await api("GET", `/api/activity/${id}`); }
-    catch { toast("That practice session ended."); go("#/practice"); return; }
+    catch {
+      if (location.hash === requestedHash) {
+        toast("That practice session ended.");
+        go("#/practice");
+      }
+      return;
+    }
+    if (location.hash !== requestedHash) return;
   }
   state.views.set(id, view);
 
+  const vocab = view.mode === "vocab";
+  const guided = vocab && view.meta.guided;
+  const phase = guided && view.meta.phase;
+  const checkpoint = vocab && view.meta.task === "test";
+  const returnPath = vocab ? (checkpoint ? "#/vocab/tests" : "#/vocab") : "#/practice";
+  const returnLabel = vocab ? (checkpoint ? "See test history" : "Back to vocabulary") : "Back to practice";
   const total = view.progress[1];
   const done = view.progress[0];
   const barFill = el("div", { style: `width:${(done / total) * 100}%` });
   const container = el("div", { class: "card stack" });
 
+  const count = el("span", { class: "pill", text: `${done}/${total} · ${view.hits} ✓` });
   const headerRow = el("div", { class: "spread" },
     el("strong", { text: view.meta.lesson_title ? `${view.label} — ${view.meta.lesson_title}` : view.label }),
     el("div", { class: "row" },
       view.round > 1 ? el("span", { class: "pill on", text: `Round ${view.round}` }) : null,
-      el("span", { class: "pill", text: `${done}/${total} · ${view.hits} ✓` }),
+      count,
       el("button", {
-        class: "ghost", text: "Stop",
-        onclick: async () => { await api("POST", `/api/activity/${id}/pause`).catch(() => {}); go("#/practice"); },
+        class: "ghost", text: guided ? "Save & exit" : "Stop",
+        onclick: async () => {
+          if (submitting) return;
+          submitting = stop.disabled = true;
+          try { await api("POST", `/api/activity/${id}/pause`); }
+          catch (error) {
+            if (guided) {
+              submitting = stop.disabled = false;
+              toast(error.message);
+              return;
+            }
+          }
+          state.views.delete(id);
+          if (container.isConnected) go(returnPath);
+        },
       })));
 
-  render(headerRow, el("div", { class: "progressbar" }, barFill), container);
+  const stop = headerRow.querySelector("button");
+  let submitting = false;
+  const progress = el("div", { class: "progressbar" }, barFill);
+  if (vocab) {
+    container.classList.add("vs-prompt");
+    render(el("section", { class: "vs-session" }, headerRow,
+      guided ? guidedTrack(phase, view.meta.task === "learn") : null, progress, container));
+  } else render(headerRow, progress, container);
 
   if (view.done || !view.item) {
-    container.append(el("p", { text: "Session finished." }), el("button", { onclick: () => go("#/practice"), text: "Back to practice" }));
+    container.append(el("p", { text: "Session finished." }), el("button", { onclick: () => go(returnPath), text: returnLabel }));
     return;
   }
 
   const item = view.item;
+  const choice = guided && item.options?.length;
+  const audio = !guided && item.audio;
   if (view.meta.objectives && item.index === 1) {
     container.append(el("ul", { class: "tight small muted" }, ...view.meta.objectives.map((o) => el("li", { text: o }))));
   }
-  container.append(el("div", { class: "drill-show ko", text: item.show }));
-  const meanings = meaningsLine(item.meanings);
+  if (vocab) {
+    const step = guided ? GUIDED_PHASES[phase] : view.meta.task === "learn" ? "Step 2 of 2 · Recall" : checkpoint ? "Checkpoint" : "Recall";
+    container.append(el("div", { class: "vs-kicker", text: `${step} · Word ${done + 1} of ${total}` }),
+      el("h1", { text: item.show.replace(/^Type the Korean:\s*/, "") }));
+    if (phase === "recognize") {
+      container.append(el("div", { class: "spread" }, "Choose the meaning.", speakButton(item.show, "▶ Listen")));
+    }
+    if (phase === "context" && item.show.includes("____")) container.append(
+      el("p", { class: "small muted", text: "Choose the matching word. Its ending may change in the sentence." }));
+    if (phase === "retry") container.append(el("p", { class: "small muted", text: "Aim for two correct spellings in a row for each word. These tries don’t change your first recall score." }));
+  } else container.append(el("div", { class: "drill-show ko", text: item.show }));
+  const meanings = !choice && meaningsLine(item.meanings);
   if (meanings) container.append(meanings);
   if (item.swatch) {
     container.append(el("div", {
@@ -1333,7 +1387,7 @@ async function drillView(id) {
       title: item.swatch,
     }));
   }
-  if (item.audio) {
+  if (audio) {
     container.append(el("div", { class: "row" },
       el("button", { onclick: () => playUrls([`/api/activity/${id}/audio`]), text: "▶ Play" }),
       item.dictation ? el("button", {
@@ -1350,33 +1404,101 @@ async function drillView(id) {
   const input = el("input", { type: "text", lang: "ko", placeholder: item.options ? "Type the number of your choice (or the answer)" : "Type your answer…" });
   const feedbackSlot = el("div", { class: "feedback-line stack" });
 
+  if (vocab) {
+    input.placeholder = "Type the Korean word or phrase";
+    input.setAttribute("aria-label", input.placeholder);
+    input.autocomplete = "off";
+    input.spellcheck = false;
+  }
+  let shortcut;
   const submit = async (value) => {
-    if (!value.trim()) return;
+    if (submitting || input.disabled || !value.trim()) return;
+    submitting = true;
+    stop.disabled = true;
     let result;
     try { result = await api("POST", `/api/activity/${id}/answer`, { value }); }
-    catch (error) { toast(error.message); return; }
+    catch (error) {
+      submitting = false;
+      stop.disabled = false;
+      toast(error.message);
+      return;
+    }
+    stop.disabled = false;
     if (result.retry) {
+      submitting = false;
       feedbackSlot.replaceChildren(el("p", { class: "muted", text: result.message }));
       input.value = ""; input.focus();
       return;
     }
     state.views.delete(id);
+    if (!container.isConnected) return;
+    if (vocab) {
+      barFill.style.width = `${100 * (done + 1) / total}%`;
+      count.textContent = `${done + 1}/${total} · ${view.hits + Number(result.correct)} ✓`;
+      if (result.finished) stop.remove();
+    }
     input.disabled = true;
+    if (choice) {
+      document.removeEventListener("keydown", shortcut);
+      const buttons = container.querySelectorAll(".drill-options button");
+      buttons.forEach((button, i) => {
+        if (i + 1 === result.correct_option) button.classList.add("is-correct");
+        else if (i + 1 === Number(value)) button.classList.add("is-picked-wrong");
+      });
+    }
     container.querySelectorAll(".drill-options button, .answer-row button").forEach((b) => { b.disabled = true; });
 
     const nodes = [];
     nodes.push(el("div", { class: `verdict ${result.correct ? "ok" : "no"}` },
       result.correct ? "✓ Correct" : "✗ Incorrect"));
-    if (!result.correct || item.dictation) {
+    if ((!result.correct || item.dictation) && !choice) {
       nodes.push(el("p", {}, "Answer: ", el("span", { class: "expected ko", text: result.expected })));
     }
     if (result.accuracy !== undefined) nodes.push(el("p", { class: "small muted", text: `Accuracy ${(result.accuracy * 100).toFixed(0)}%` }));
     if (result.feedback) nodes.push(el("div", { class: "diff", text: result.feedback.join("\n") }));
     if (result.meaning) nodes.push(el("p", { class: "muted ko", text: result.meaning }));
+    if (result.hanja) nodes.push(hanjaLabel(result.hanja));
     if (result.speech) nodes.push(el("div", { class: "row" }, speakButton(result.speech, "🔊 Hear it")));
-    if (result.keys) nodes.push(el("p", { class: "keys", text: result.keys }));
+    if (vocab && result.support) {
+      const support = vocabSupport(result.support);
+      if (support) nodes.push(support);
+    }
+    if (!choice && result.keys) nodes.push(el("p", { class: "keys", text: result.keys }));
 
-    if (result.finished) {
+    if (guided && !result.finished && Number.isInteger(result.streak)) nodes.push(el("p", { class: "small", text:
+      result.streak >= 2 ? "✓ Reinforced · two correct spellings" :
+      result.streak === 1 ? "1 of 2 correct spellings · once more in a later round" : "Try this word again in the next round" }));
+    if (vocab && Number.isInteger(result.stage)) {
+      const before = VOCAB_STAGES[result.previous_stage];
+      const current = VOCAB_STAGES[result.stage];
+      const due = result.next_due && new Date(result.next_due).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      nodes.push(el("div", { class: "vs-schedule" },
+        el("strong", { text: before && before !== current ? `${before} → ${current}` : current }),
+        due ? el("span", { text: `Next review · ${due}` }) : null));
+    }
+    if (vocab && result.finished) {
+      const { hits, total, missed, unresolved = [], rounds } = result.summary;
+      const back = el("button", { class: "primary", text: returnLabel, onclick: () => go(returnPath) });
+      const remaining = view.meta.daily_goal - result.summary.answered_today;
+      const more = remaining > 0 ? el("button", { class: "primary", text: "Next batch · " + remaining + " left →",
+        onclick: () => startDaily(view.meta.daily_goal, view.meta.daily_size, more, view.meta.goal_date) }) : null;
+      if (more) back.className = "ghost";
+      nodes.push(el("section", { class: "vs-score stack" },
+        el("div", { class: "vs-kicker", text: guided ? `${rounds} rounds complete · First typed recall` : checkpoint ? "Checkpoint saved" : "Session complete" }),
+        el("h2", { text: `${Math.round(100 * hits / total)}% · ${hits} of ${total} correct` }),
+        guided && result.summary.scores ? el("div", { class: "row" },
+          ...Object.entries(result.summary.scores).map(([name, score]) =>
+            el("span", { class: "pill", text: GUIDED_PHASES[name] + " · " + score.hits + "/" + score.total }))) : null,
+        guided ? el("p", { class: "small", text: unresolved.length
+          ? `${total - unresolved.length} of ${total} words reached two correct spellings in a row. Keep practicing these words.`
+          : "Every word reached two correct spellings in a row." })
+          : missed.length ? el("p", { class: "small", text: "These words are in your weak list and scheduled for tomorrow." }) : null,
+        (guided ? unresolved : missed).length ? el("div", { class: "chips" },
+          ...(guided ? unresolved : missed).map(ko => el("span", { class: "chip ko", text: ko }))) : null,
+        view.meta.daily_goal && remaining <= 0 ? el("strong", { text: "Daily goal complete" }) : null,
+        el("div", { class: "row" }, more, back)));
+      setTimeout(() => (more || back).focus(), 0);
+    } else if (result.finished) {
       const summary = result.summary;
       const cleared = summary.rounds > 1 && summary.cleared;
       nodes.push(el("h3", { text: cleared ? `All clear in ${summary.rounds} rounds ✓` : "Done" }),
@@ -1393,7 +1515,12 @@ async function drillView(id) {
         : el("button", { class: "primary", text: "Back to practice", onclick: () => go("#/practice") });
       nodes.push(el("div", { class: "row" }, again));
     } else {
-      if (result.next_round) {
+      if (guided && result.next_round) {
+        const { phase, count, round } = result.next_round;
+        nodes.push(el("p", { class: "round-note" },
+          el("strong", { text: `Round ${round} · ${GUIDED_PHASES[phase]}` }),
+          ` · ${count} word${count === 1 ? "" : "s"}`));
+      } else if (result.next_round) {
         nodes.push(el("p", { class: "round-note" },
           el("strong", { text: `Round ${result.next_round.round}` }),
           ` — ${result.next_round.count} to clear. They come back now, shuffled.`));
@@ -1403,6 +1530,7 @@ async function drillView(id) {
       setTimeout(() => next.focus(), 0);
     }
     feedbackSlot.replaceChildren(...nodes);
+    submitting = false;
   };
 
   if (item.options) {
@@ -1410,17 +1538,31 @@ async function drillView(id) {
       ...item.options.map((option, index) => el("button", { onclick: () => submit(String(index + 1)) },
         el("span", { class: "opt-id", text: String(index + 1) }), el("span", { class: "ko", text: option })))));
   }
+  if (choice) {
+    container.append(el("div", { class: "answer-row vs-choice-row" },
+      el("small", { class: "muted", text: `Choose 1–${item.options.length}` }),
+      el("button", { class: "ghost", text: "I don’t know", onclick: () => submit("?") })), feedbackSlot);
+    shortcut = e => {
+      if (!container.isConnected || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[1-9]$/.test(e.key) && Number(e.key) <= item.options.length) submit(e.key);
+    };
+    document.addEventListener("keydown", shortcut);
+    onCleanup(() => document.removeEventListener("keydown", shortcut));
+    return;
+  }
   container.append(
     el("div", { class: "answer-row" }, input,
       el("button", { class: "primary", onclick: () => submit(input.value), text: "Answer" }),
-      item.audio && !item.dictation ? speakButton(null) : null),
+      vocab ? el("button", { class: "ghost", text: "I don’t know", title: "Show the answer and count a miss",
+        onclick: () => submit("?") }) : null,
+      audio && !item.dictation ? speakButton(null) : null),
     feedbackSlot,
   );
-  if (item.audio && !item.dictation) {
-    const speak = container.querySelector(".answer-row button.ghost");
+  if (audio && !item.dictation) {
+    const speak = container.querySelector(".answer-row button[title='Speak']");
     if (speak) speak.onclick = () => playUrls([`/api/activity/${id}/say`]);
   }
-  input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(input.value); });
+  input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) submit(input.value); });
   input.focus();
 }
 
@@ -1430,6 +1572,50 @@ function cardsView() {
   const deck = state.deck;
   if (!deck || !deck.cards.length) { go("#/practice"); return; }
   let index = 0;
+  if (deck.vocabulary) {
+    // Preview is ungraded. Only the subsequent typed responses change the schedule.
+    let started = false;
+    onCleanup(() => {
+      if (state.deck === deck) state.deck = null;
+      if (!started && deck.activityId) {
+        state.views.delete(deck.activityId);
+        api("POST", `/api/activity/${deck.activityId}/pause`).catch(() => {});
+      }
+    });
+    const n = deck.cards.length;
+    const panel = el("section", { class: "vs-session" });
+    render(panel);
+    function preview() {
+      const card = deck.cards[index];
+      const last = index === n - 1;
+      const advance = el("button", { class: "primary", text: last ? (deck.guided ? "Start rounds →" : "Start recall →") : "Next word →", onclick: () => {
+        if (started) return;
+        if (!last) { index++; preview(); return; }
+        started = true;
+        deck.onDone();
+      } });
+      panel.replaceChildren(
+        el("div", { class: "spread" }, el("strong", { text: "Learn new words" }),
+          el("button", { class: "ghost", text: "Exit preview", onclick: () => go("#/vocab") })),
+        el("div", { class: "progressbar" }, el("div", { style: `width:${100 * (index + 1) / n}%` })),
+        el("div", { class: "card vs-preview" },
+          el("div", { class: "vs-kicker", text: `Preview · ${index + 1} of ${n}` }),
+          el("h1", { class: "ko", lang: "ko", text: card.front }),
+          hanjaLabel(card.hanja),
+          el("div", { class: "vs-gloss", text: card.back }),
+          meaningsLine(card.meanings),
+          speakButton(card.speech || card.front, "▶ Listen"),
+          vocabSupport(card.support)),
+        el("div", { class: "spread" },
+          el("button", { text: "← Previous", disabled: index === 0, onclick: () => { index--; preview(); } }), advance),
+        el("p", { class: "small muted", text: deck.guided
+          ? "Read each word aloud. Next you’ll recognize meanings, choose Korean words and write them from memory. Only your first typed answer counts toward today’s score."
+          : "Read each word aloud. Next, type the Korean from memory in shuffled order. Only recall is scored." }));
+      advance.focus({ preventScroll: true });
+    }
+    preview();
+    return;
+  }
   let known = 0;
   const missed = [];
 
@@ -1456,6 +1642,7 @@ function cardsView() {
           el("div", {},
             el("div", { class: "front ko", text: card.front }),
             el("div", { class: "back-main", text: card.back }),
+            hanjaLabel(card.hanja),
             meaningsLine(card.meanings),
             card.example ? el("div", { class: "example ko", text: card.example }) : null))));
     const controls = el("div", { class: "row" },

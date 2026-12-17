@@ -51,6 +51,16 @@ class ShellRoundsTests(unittest.TestCase):
             item = self.shell._typing_items[self.shell._typing_index]
             self.shell.handle_line("틀림" if item["answer"] in wrong else item["answer"])
 
+    def test_learn_and_retry_scoped_to_unit(self):
+        self.shell.handle_line("/vocab learn unit:test-unit 2")
+        self.assertIn("Study these words", self.text())
+        word = self.shell._typing_items[0]["answer"]
+        self.answer_round({word})
+        self.shell.handle_line("/vocab stats")
+        self.assertIn("2/4 seen", self.text())
+        self.shell.handle_line("/vocab weak unit:test-unit")
+        self.assertEqual([item["answer"] for item in self.shell._typing_items], [word])
+
     def test_misses_return_until_every_word_is_cleared(self):
         self.shell.handle_line("/recall unit:test-unit 4 loop")
         self.assertIn("misses come back until cleared", self.text())
@@ -139,6 +149,47 @@ class WebRoundsTests(unittest.TestCase):
                                       body={"value": "틀림" if item["answer"] in wrong else item["answer"]})
             if last.get("finished") or last.get("next_round"):
                 return last
+
+    def test_daily_plan_rebuilds_without_repeating_todays_misses(self):
+        _, data = self.app.handle("GET", "/api/vocab/progress")
+        choices = [w["ko"] for w in data["plan"][:2]]
+        aid = self.start(mode="vocab", task="learn", words=choices, daily_goal=4, daily_size=2)
+        self.assertEqual({i["answer"] for i in self.app._activities[aid]["items"]}, set(choices))
+        result = self.answer_round(aid, {choices[0]})
+        self.assertEqual(result["summary"]["answered_today"], 2)
+        _, data = self.app.handle("GET", "/api/vocab/progress")
+        self.assertEqual(len(data["plan"]), 2)
+        self.assertTrue(set(choices).isdisjoint(w["ko"] for w in data["plan"]))
+        self.assertIn(choices[0], data["weak"])
+
+    def test_filtered_practice_and_stage_feedback(self):
+        aid = self.start(mode="vocab", task="practice", words=["사과", "사과"])
+        result = self.answer_round(aid, set())
+        self.assertEqual(result["summary"]["total"], 1)
+        self.assertEqual((result["previous_stage"], result["stage"]), (0, 2))
+        self.assertTrue(result["next_due"])
+        aid = self.start(mode="vocab", task="practice", words=["사과"])
+        self.assertEqual(self.answer_round(aid, set())["stage"], 2)
+        _, progress = self.app.handle("GET", "/api/vocab/progress")
+        apple = next(w for w in progress["words"] if w["ko"] == "사과")
+        self.assertEqual(apple["groups"], ["unit:test-unit"])
+        self.assertEqual(apple["hits"], 2)
+        self.assertEqual(apple["next"], result["next_due"])
+        for words in ([], ["없는단어"], "사과", [{}]):
+            status, _ = self.app.handle("POST", "/api/drill/start",
+                                       body={"mode": "vocab", "task": "practice", "words": words})
+            self.assertEqual(status, 400)
+
+    def test_preview_and_checkpoint_availability(self):
+        aid = self.start(mode="vocab", task="learn", count=2)
+        _, view = self.app.handle("GET", f"/api/activity/{aid}")
+        self.assertEqual(len(view["meta"]["preview"]), 2)
+        self.answer_round(aid, set())
+        status, data = self.app.handle("GET", "/api/vocab/progress")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["week"], {"hits": 2, "total": 2})
+        status, _ = self.app.handle("POST", "/api/drill/start", body={"mode": "vocab", "task": "test"})
+        self.assertEqual(status, 400)
 
     def test_rounds_until_cleared(self):
         aid = self.start(until_correct=True)

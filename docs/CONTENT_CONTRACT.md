@@ -266,6 +266,29 @@ Requirements:
 - Teaching notes should be useful even when the learner answered correctly.
 - Use stable IDs because answer files and learner history depend on them.
 
+## Practice lab scenes
+
+Each original UTF-8 file in `content/vocab_scenes/<id>.json` defines one scenario independent of the exam library. The string `id` matches the filename stem. Reserve `numbers`, `counters`, `colors` and `corrections` for generated activities. Provide `title` and `intro` in English, `ko` as the Korean title, `board` as short Korean reference lines, and `steps` in narrative order. See `metro.json` for a full example.
+
+Each step has one exact public headword in `ko`, a Korean `prompt` with one `____` blank, and four distinct strings in `options`. Put the correct surface form first. Fill the blank literally, including particles and conjugation as needed. Provide `zh` for the completed sentence and `tip` for a short Chinese usage note. Check that the route, prices and dialogue agree across steps. The server shuffles choices and hides feedback until submission. Rebuild uses the completed Korean line as its reference order. No pack import or progress migration is required.
+
+## Vocabulary study notes
+
+Place original teaching examples in `content/study_notes/*.json` or in the local-only `content/private/study_notes/*.json`. Each file maps exact Korean headwords to notes. Private entries load last. Keep each bundled headword in one public file. Existing packs and word lists require no migration.
+
+```json
+{
+  "우산": {
+    "example": "비가 오니까 [우산]을 챙기세요.",
+    "zh": "下雨了，请带上雨伞。",
+    "related": "양산",
+    "contrast": "우산 用来挡雨，양산 用来遮阳。"
+  }
+}
+```
+
+All four strings are required. Mark exactly one Korean surface form in square brackets, including inflection when appropriate. The sentence question hides that span and shows only the Korean sentence and choices. Feedback reveals the completed example and its Chinese translation after submission. The learner selects the dictionary form. Use a different related expression and explain the distinction in Chinese. Match the meaning being tested and keep the answer out of the rest of the sentence. A word without a usable example falls back to choosing Korean from an English prompt.
+
 ## Vocabulary Meanings (`topik-sim.lexicon.v1`)
 
 English glosses alone are often too loose to pin a Korean word down, so every vocabulary card and recall

@@ -232,7 +232,7 @@ COMMANDS: list[Command] = [
         "Examples: /sets · /recall set:media 20 loop · /flashcards set:media",
     ),
     Command(
-        "vocab", "cmd_vocab", "/vocab [pack|pos:<class>|set:<id>] [count]", "Spaced vocabulary review: see the meaning, type the Korean.", ("v",),
+        "vocab", "cmd_vocab", "/vocab [stats|learn|test|weak] [pack|unit:<id>|pos:<class>|set:<id>] [count]", "Spaced vocabulary review: see the meaning, type the Korean.", ("v",),
         category="Practice",
         details="A true spaced-repetition schedule over every word your packs teach and every wordlist\n"
         "entry: due words come back first, then a few new ones are introduced each session. A correct\n"
@@ -240,6 +240,7 @@ COMMANDS: list[Command] = [
         "Progress is saved in data/attempts/vocab_review.json. Naming a pack scopes the session to that\n"
         "exam's vocabulary — what it teaches plus what was mined from it — which is how to drill one\n"
         "past paper's words. count: session size (default 15).\n"
+        "/vocab learn previews new words. /vocab stats shows progress. /vocab test runs a weekly check. /vocab weak retries misses.\n"
         "Examples: /vocab · /vocab 25 · /vocab topik1-past-102 · /vocab topik1-past-102 30",
     ),
     Command(

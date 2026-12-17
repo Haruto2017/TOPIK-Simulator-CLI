@@ -16,6 +16,7 @@ the card a box and pushes its next due date out, a miss sends it back to box 1.
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 SCHEMA_VERSION = "topik-sim.vocab-srs.v1"
@@ -34,15 +35,19 @@ def vocab_path(attempt_dir: str | Path) -> Path:
     return Path(attempt_dir) / VOCAB_FILE
 
 
-def load_deck(attempt_dir: str | Path) -> dict[str, Any]:
+def load_deck(attempt_dir: str | Path, *, strict: bool = False) -> dict[str, Any]:
     path = vocab_path(attempt_dir)
     if not path.exists():
         return {"schema_version": SCHEMA_VERSION, "cards": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
+        if strict:
+            raise
         return {"schema_version": SCHEMA_VERSION, "cards": {}}
     if not isinstance(data, dict) or not isinstance(data.get("cards"), dict):
+        if strict:
+            raise ValueError("Invalid vocabulary deck")
         return {"schema_version": SCHEMA_VERSION, "cards": {}}
     return data
 
@@ -50,9 +55,15 @@ def load_deck(attempt_dir: str | Path) -> dict[str, Any]:
 def save_deck(deck: dict[str, Any], attempt_dir: str | Path) -> Path:
     path = vocab_path(attempt_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(deck, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            json.dump(deck, handle, ensure_ascii=False, separators=(",", ":"))
+            handle.write("\n")
+            handle.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
     return path
 
 
@@ -113,6 +124,8 @@ def build_session(
     cards = deck.get("cards", {})
     session: list[dict[str, Any]] = []
     for card in due_cards(deck, now):
+        if card["ko"] not in glosses:
+            continue
         gloss = glosses.get(card["ko"]) or card.get("en", "")
         session.append({"ko": card["ko"], "en": gloss, "box": card.get("box", 1), "new": False})
         if len(session) >= count:

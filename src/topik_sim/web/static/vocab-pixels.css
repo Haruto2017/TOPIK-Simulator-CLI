@@ -1,0 +1,9 @@
+.vp-editor { width:min(96vw,1120px); box-sizing:border-box; background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow-2) }
+.vp-editor::backdrop { background:rgba(15,22,34,.58) }
+.vp-editor .vp-color { min-width:28px; width:28px; height:28px; padding:0; border-radius:6px; border:1px solid var(--border-strong) }
+.vp-editor input[type=color] { width:48px; height:32px; padding:2px; cursor:pointer }
+.vp-frame { position:relative }
+.vp-frame canvas { cursor:crosshair; touch-action:none }
+.vp-frame canvas:focus-visible { outline:2px solid var(--accent) }
+.vp-cursor { display:none; position:absolute; top:0; left:0; pointer-events:none; width:calc(100% / 180); height:calc(100% / 54); outline:1px solid white; box-shadow:0 0 0 2px black }
+.vp-frame canvas:focus-visible + .vp-cursor { display:block }

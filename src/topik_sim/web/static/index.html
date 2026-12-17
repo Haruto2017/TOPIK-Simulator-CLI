@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TOPIK Simulator</title>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/vocab.css">
+<link rel="stylesheet" href="/vocab-workshop.css">
+<link rel="stylesheet" href="/vocab-pixels.css">
+<link rel="stylesheet" href="/vocab-library.css">
+<link rel="stylesheet" href="/vocab-tests.css">
+<link rel="stylesheet" href="/vocab-session.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232a78d6'/%3E%3Ctext%20x='32'%20y='44'%20font-size='32'%20text-anchor='middle'%20fill='white'%20font-family='serif'%3E%ED%95%9C%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -17,6 +23,9 @@
     <a href="#/study" data-nav="study">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M12 7c-2-2-5-2-8-1v12c3-1 6-1 8 1"/><path d="M12 7c2-2 5-2 8-1v12c-3-1-6-1-8 1"/></svg>
       Study path</a>
+    <a href="#/vocab" data-nav="vocab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="15" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M7 11h5v5m2-5h2m-2-2v9"/></svg>
+      Vocabulary</a>
     <a href="#/take" data-nav="take">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg>
       Take a test</a>
@@ -40,6 +49,13 @@
   <main id="view" aria-live="polite"></main>
 </div>
 <div id="toast" hidden></div>
+<script src="/vocab-support.js"></script>
+<script src="/vocab-pixels.js"></script>
+<script src="/vocab-art.js"></script>
+<script src="/vocab-workshop.js"></script>
+<script src="/vocab.js"></script>
+<script src="/vocab-library.js"></script>
+<script src="/vocab-tests.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

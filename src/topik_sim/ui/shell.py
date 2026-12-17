@@ -1132,13 +1132,43 @@ class Shell:
             self.emit("Finish or /pause the current test first.")
             return
         self._end_minigames()
+        from .. import vocab_progress as vp
+
+        if argument.strip() == "stats":
+            data = vp.dashboard(self.attempt_dir, self.library_dir)
+            self.emit(f"Vocabulary · {data['seen']}/{data['total']} seen · {data['mastered']} mastered · {data['due']} due")
+            week = data["week"]
+            self.emit(f"Last 7 days · {week['hits']}/{week['total']} correct · {len(data['weak'])} weak")
+            self.emit("  " + " · ".join(f"{d['date'][5:]} {d['hits']}/{d['total']}" for d in data["daily"]))
+            self.emit(f"Weekly checkpoint · {data['eligible']} eligible" + (" · due now" if data["test_due"] else ""))
+            for test in data["tests"]:
+                self.emit(f"  {test['at'][:10]}  {test['hits']}/{test['total']}")
+            for group in data["groups"]:
+                self.emit(f"  {group['scope']:<28} {group['seen']}/{group['total']} seen · "
+                          f"{group['mastered']} mastered · {group['weak']} weak · {group['due']} due")
+            self.emit("/vocab learn · /vocab test · /vocab weak · /vocab set:<id> · /vocab unit:<id>")
+            return
+        task = "review"
         count, scope = 15, ""
         for part in argument.split():
             if part.isdigit():
-                count = int(part)
+                count = max(1, int(part))
+            elif part in ("learn", "weak", "test"):
+                task = part
             else:
                 scope = part
-        if scope.lower().startswith("set:"):  # /vocab set:media — one word set
+        if task == "test" and scope:
+            self.emit("Checkpoints cover all studied words. Use /vocab test [count].")
+            return
+        if scope.lower().startswith("unit:"):
+            from ..flashcards import wordlist_deck
+
+            unit = scope.split(":", 1)[1]
+            glosses = {c["ko"]: c["en"] for c in wordlist_deck(self.library_dir, unit=unit)} if unit else {}
+            if not glosses:
+                self.emit("Unknown or empty unit. See /vocab stats.")
+                return
+        elif scope.lower().startswith("set:"):  # /vocab set:media — one word set
             from ..flashcards import wordlist_deck
 
             word_set = self._word_set_scope(scope.split(":", 1)[1])
@@ -1175,25 +1205,29 @@ class Shell:
             self.emit("No vocabulary found. Import a pack first (topik-sim setup).")
             return
         deck = vocab_srs.load_deck(self.attempt_dir)
-        session = vocab_srs.build_session(deck, glosses, count=count)
-        if not session:
-            summary = vocab_srs.summary(deck)
-            self.emit(f"Nothing due right now — {summary['learning']} words in review, "
-                      f"{summary['mastered']} mastered. Come back later, or study a pack's flashcards.")
+        items = vp.items(deck, glosses, task, count)
+        if not items:
+            self.emit({"learn": "All words in this selection have been seen.",
+                       "weak": "No weak words in this selection.",
+                       "test": "No eligible words. Study first, then wait 24 hours.",
+                       "review": "Nothing due right now in this selection."}[task])
             return
-        items = [{
-            "show": f"Type the Korean:  {c['en']}",
-            "accept": [c["ko"]], "answer": c["ko"], "speech": c["ko"],
-            "meaning": f"{c['ko']} — {c['en']}", "srs_key": c["ko"], "srs_en": c["en"],
-        } for c in session]
         self._vocab_deck = deck
         self._typing_srs = True
-        new_count = sum(1 for c in session if c.get("new"))
-        self.emit(ansi.style(f"Spaced vocabulary review · {len(session) - new_count} due, {new_count} new", ansi.BOLD))
-        self._start_typing(
-            items, label="Vocabulary review", verb="Reviewed", title="See the meaning, type the Korean:",
-            hint="each answer reschedules the word · /say hears it after grading · /pause stops",
-        )
+        if task == "learn":
+            from ..lexicon import meaning_line
+
+            self.emit("Study these words before recall")
+            for row in vp.preview(items, self.library_dir):
+                self.emit(f"  {row['ko']} · {row['en']} · {meaning_line(row['meanings'])}")
+        if task == "review":
+            new = sum(i["srs_key"] not in deck["cards"] for i in items)
+            self.emit(f"Spaced vocabulary review · {len(items) - new} due, {new} new")
+            if not scope and vp.report(deck, glosses)["test_due"]:
+                self.emit("Weekly checkpoint available · /vocab test")
+        self._start_typing(items, label=vp.LABELS[task], verb="Reviewed",
+                           title="See the meaning, type the Korean:",
+                           hint="first attempts saved · /say hears it after grading · /pause stops")
 
     def cmd_misses(self, argument: str) -> None:
         """Drill the weak list — the same items the web's misses mode uses."""
@@ -1359,15 +1393,13 @@ class Shell:
             self.emit(line)
         srs_mode = "full" if self._typing_srs else self._typing_srs_mode
         if srs_mode and item.get("srs_key") and self._vocab_deck is not None:
-            from .. import vocab_srs
+            from .. import vocab_progress as vp
 
             key = item["srs_key"]
-            # A recall drill only schedules a word it could not produce on the
-            # first pass; later rounds are remediation, not new evidence.
-            if srs_mode == "full" or (not correct and key not in self._typing_srs_recorded):
+            if key not in self._typing_srs_recorded:
                 self._typing_srs_recorded.add(key)
-                vocab_srs.record(self._vocab_deck, key, item.get("srs_en", ""), correct)
-                vocab_srs.save_deck(self._vocab_deck, self.attempt_dir)
+                self._vocab_deck = vp.answer(self.attempt_dir, item, correct, item.get("task", "recall"), typed=typed)
+
         meaning = item.get("meaning")
         if meaning:
             self.emit(ansi.style(f"  {meaning}", ansi.GREY))

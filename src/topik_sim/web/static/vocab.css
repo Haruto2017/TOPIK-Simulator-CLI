@@ -1,0 +1,54 @@
+#view { min-width: 0 }
+@media(min-width:761px) { #side { overflow-y:auto } }
+.vc-heading h1 { margin:0 }
+.vc-heading .ko { color: var(--ink-3); font-size:.8em }
+.vc-settings select, .vc-heading select, .vc-goal select { width:auto; padding:5px 10px; font-size:14px }
+.vc-tabs { display:flex; gap:clamp(12px,3vw,32px); margin:16px 0 22px; border-bottom:1px solid var(--border); overflow:auto }
+.vc-tabs a { display:flex; align-items:center; gap:6px; padding:10px 0; border-bottom:3px solid transparent; font-size:14px; font-weight:600; color:var(--ink-2); white-space:nowrap; text-decoration:none }
+.vc-tabs a[aria-current], .vc-tabs a:hover { color:var(--accent); border-color:currentColor }
+.vc-dot { width:7px; height:7px; border-radius:50%; background:var(--accent) }
+.vc-today { display:grid; gap:16px; font-variant-numeric:tabular-nums }
+.vc-today :is(h2,h3,p) { margin:0 }
+.vc-plan { display:grid; grid-template-columns: minmax(258px, 4fr) 5fr; gap:24px; align-items:center; background:linear-gradient(115deg,var(--accent-soft),var(--surface) 85%) }
+.vc-plan>.row { gap:18px }
+.vc-ring { background:conic-gradient(var(--accent) var(--fill),var(--accent-ring) 0); border-radius:50%; padding:8px }
+.vc-ring>div { background:var(--surface); width:86px; height:86px; display:grid; align-content:center; justify-items:center; border-radius:50%; line-height:1.2 }
+.vc-ring b,.vc-queue strong { font-size:26px; letter-spacing:-.03em }
+.vc-goal,.vc-prompt,.vc-queue { display:grid; gap:8px; justify-items:start }
+.vc-goal small,.vc-ring small,.vc-track small { color:var(--ink-2) }
+.vc-queues { display:grid; gap:14px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.vc-queue { grid-template-rows:auto 1fr auto; padding:16px; gap:10px }
+.vc-queue .spread,.vc-queue button { width:100% }
+.vc-queue button { justify-content:center }
+.vc-track { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:15px 0 12px }
+.vc-track button { display:grid; gap:4px; padding:10px 4px; text-align:center; justify-content:stretch; background:var(--surface-2); border:1px solid transparent; border-top:3px solid var(--accent) }
+.vc-track button:first-child { border-top-color:var(--border-strong) }
+.vc-track button:hover { border-color:var(--accent); background:var(--accent-soft) }
+.vc-track b { font-size:21px }
+.vc-track small,.vc-track span { font-size:12px }
+.vc-track span { color:var(--ink-2); font-weight:400 }
+@media(max-width:1000px) {
+ .vc-track { grid-template-columns:repeat(3,1fr) }
+ .vc-plan { grid-template-columns:1fr; gap:14px }
+}
+@media(max-width:600px) {
+ .vc-queues { grid-template-columns:1fr; gap:8px }
+ .vc-queue { grid-template-columns:1fr auto; grid-template-rows:auto auto; gap:4px 12px }
+ .vc-queue .spread { justify-content:start }
+ .vc-queue strong { font-size:18px }
+ .vc-queue button { grid-area:1/2/3/3; align-self:center; padding:8px }
+ .vc-tabs { gap:12px }
+ .vc-tabs a { font-size:12px }
+ .vc-stages { padding:12px }
+ .vc-track small { font-size:11px }
+}
+.vc-resume { margin-bottom:16px; border-left:4px solid var(--accent) }
+.vc-resume p { margin:4px 0 0 }
+.vc-guide summary { cursor:pointer; color:var(--accent-deep); font-weight:600 }
+.vc-guide p { margin-top:8px; line-height:1.55 }
+
+.vc-settings label { margin-top:12px; justify-content:space-between }
+
+.vc-hanja { font:500 1.05rem/1.6 "AppleMyungjo","Batang","Noto Serif CJK KR",serif; color:var(--accent-deep); letter-spacing:.03em; overflow-wrap:anywhere }
+strong .vc-hanja { display:block; font-size:.95rem }
+.vs-preview .vc-hanja { font-size:1.45rem }
